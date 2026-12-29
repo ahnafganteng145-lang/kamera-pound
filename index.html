@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kamera£</title>
+<meta name="claude:search" content="Aplikasi kamera web bernama Kamera£. Kamera depan tampil tanpa efek cermin, persis seperti yang dilihat orang lain. Bisa ganti kamera depan/belakang, flash, grid, timer jepret, dan beberapa mode gaya foto: Kemilau (glow), Apple (gaya iPhone minimalis), Klasik, Film (dengan grain dan nomor frame), dan Stempel Waktu (timestamp di pojok foto). Ada tombol jepret, galeri foto terakhir, dan unduh foto.">
+<style>
+:root{--bg:#000;--bar:#111214;--text:#fff;--muted:#9a9ca3;--accent:#ffd60a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bar);z-index:3}
+.topbar button{background:rgba(255,255,255,.08);border:none;color:#fff;border-radius:50%;width:38px;height:38px;font-size:15px;display:flex;align-items:center;justify-content:center}
+.topbar .brand{font-weight:700;letter-spacing:.02em;font-size:15px}
+.stage{position:relative;flex:1;overflow:hidden;background:#000}
+video{width:100%;height:100%;object-fit:cover;display:block}
+.grid{position:absolute;inset:0;pointer-events:none;display:none}
+.grid.on{display:block}
+.grid::before,.grid::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(to right, transparent 33%, rgba(255,255,255,.35) 33%, rgba(255,255,255,.35) 33.4%, transparent 33.4%, transparent 66%, rgba(255,255,255,.35) 66%, rgba(255,255,255,.35) 66.4%, transparent 66.4%),
+  linear-gradient(to bottom, transparent 33%, rgba(255,255,255,.35) 33%, rgba(255,255,255,.35) 33.4%, transparent 33.4%, transparent 66%, rgba(255,255,255,.35) 66%, rgba(255,255,255,.35) 66.4%, transparent 66.4%);
+}
+.glow-overlay{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 35%, rgba(255,255,255,.18), transparent 60%);display:none}
+.grain{position:absolute;inset:0;pointer-events:none;opacity:0;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/></svg>")}
+.badge-tl{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.5);font-size:11px;padding:4px 9px;border-radius:999px}
+.framecount{position:absolute;bottom:14px;left:14px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;font-size:12px}
+.timestamp{position:absolute;bottom:16px;right:16px;color:var(--accent);font-family:'Courier New',monospace;font-weight:700;font-size:15px;text-shadow:0 1px 2px rgba(0,0,0,.6);display:none}
+.status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px;font-size:14px;color:var(--muted);background:#000}
+.modes{display:flex;gap:18px;overflow-x:auto;padding:10px 18px;background:#000;white-space:nowrap}
+.modes::-webkit-scrollbar{display:none}
+.modes span{font-size:13px;color:var(--muted);padding:4px 2px;flex:none}
+.modes span.active{color:var(--text);font-weight:700;border-bottom:2px solid var(--accent)}
+.tools{display:flex;justify-content:space-around;padding:4px 10px 10px;background:#000}
+.tools button{background:none;border:none;color:#fff;font-size:18px;opacity:.9}
+.tools button.on{color:var(--accent)}
+.controls{display:flex;align-items:center;justify-content:space-between;padding:10px 26px 18px;background:#000}
+.thumb{width:46px;height:46px;border-radius:10px;background:#222;border:1px solid rgba(255,255,255,.2);overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.shutter{width:70px;height:70px;border-radius:50%;background:#fff;border:4px solid rgba(255,255,255,.35)}
+.shutter:active{opacity:.6}
+.flip{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.1);border:none;color:#fff;font-size:20px}
+.modebar{display:flex;justify-content:center;gap:28px;padding-bottom:6px;background:#000;font-size:13px;color:var(--muted)}
+.modebar span.active{color:var(--text);font-weight:700}
+.result{position:fixed;inset:0;background:#000;z-index:5;display:none;flex-direction:column}
+.result.show{display:flex}
+.result img{flex:1;width:100%;object-fit:contain;background:#000}
+.result .bar{display:flex;gap:10px;padding:14px 16px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.result .bar button{flex:1;padding:12px;border-radius:999px;border:none;font-weight:600;font-size:14px}
+.result .retake{background:rgba(255,255,255,.12);color:#fff}
+.result .save{background:var(--accent);color:#111}
+canvas{display:none}
+/* Apple mode: light minimal control bar */
+body.apple .modes,body.apple .tools,body.apple .controls,body.apple .modebar{background:#f3f3f5;color:#111}
+body.apple .modes span{color:#8a8a8e}
+body.apple .modes span.active{color:#111;border-bottom-color:#111}
+body.apple .tools button{color:#111}
+body.apple .modebar{color:#8a8a8e}
+body.apple .modebar span.active{color:#111}
+body.apple .thumb{border-color:rgba(0,0,0,.15)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button id="flashBtn">⚡</button>
+  <div class="brand">Kamera£</div>
+  <button id="ratioBtn" style="font-size:11px">3:4</button>
+  <button id="gridBtn">▦</button>
+  <button id="flipBtn2">🔄</button>
+</div>
+
+<div class="stage">
+  <video id="video" autoplay playsinline muted></video>
+  <div class="grid" id="grid"></div>
+  <div class="glow-overlay" id="glowOverlay"></div>
+  <div class="grain" id="grain"></div>
+  <span class="badge-tl" id="facingBadge">Depan</span>
+  <div class="framecount" id="frameCount">27</div>
+  <div class="timestamp" id="timestamp">01/01 00:00</div>
+  <div class="status" id="status">Menyalakan kamera…</div>
+</div>
+
+<div class="modes" id="modes">
+  <span data-mode="kemilau">Kemilau</span>
+  <span data-mode="apple" class="active">Apple</span>
+  <span data-mode="klasik">Klasik</span>
+  <span data-mode="film">Film</span>
+  <span data-mode="stempel">Stempel Waktu</span>
+</div>
+
+<div class="tools">
+  <button id="timerBtn" title="Timer">⏱</button>
+  <button id="hdBtn" class="on" title="Kualitas tinggi">HD</button>
+</div>
+
+<div class="controls">
+  <div class="thumb" id="thumb"></div>
+  <button class="shutter" id="shotBtn"></button>
+  <button class="flip" id="flipBtn">⇄</button>
+</div>
+
+<div class="modebar">
+  <span>Video</span>
+  <span class="active">Foto</span>
+</div>
+
+<div class="result" id="result">
+  <img id="photo" alt="Hasil foto">
+  <div class="bar">
+    <button class="retake" id="retakeBtn">Ambil Ulang</button>
+    <button class="save" id="downloadBtn">Simpan</button>
+  </div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const video=document.getElementById('video'),canvas=document.getElementById('canvas');
+const statusEl=document.getElementById('status'),facingBadge=document.getElementById('facingBadge');
+const grid=document.getElementById('grid'),glowOverlay=document.getElementById('glowOverlay'),grain=document.getElementById('grain');
+const frameCount=document.getElementById('frameCount'),timestamp=document.getElementById('timestamp');
+const thumb=document.getElementById('thumb'),result=document.getElementById('result'),photo=document.getElementById('photo');
+const modesEl=document.getElementById('modes');
+let currentStream=null,facingMode='user',timerSec=0,lastPhotoURL=null,shots=rand27();
+
+function rand27(){return Math.floor(Math.random()*10)+20}
+
+const MODE_FILTERS={
+  kemilau:'brightness(1.1) contrast(.95) saturate(1.15)',
+  apple:'contrast(1.05) saturate(1.05)',
+  klasik:'sepia(.25) contrast(1.1) saturate(.8)',
+  film:'sepia(.3) contrast(1.15) saturate(.65)',
+  stempel:'contrast(1.05) saturate(1.05)'
+};
+let mode='apple';
+
+function applyMode(m){
+  mode=m;
+  document.querySelectorAll('#modes span').forEach(s=>s.classList.toggle('active',s.dataset.mode===m));
+  video.style.filter=MODE_FILTERS[m];
+  glowOverlay.style.display = m==='kemilau' ? 'block':'none';
+  grain.style.opacity = m==='film' ? '.35':'0';
+  frameCount.style.display = m==='film' ? 'flex':'none';
+  timestamp.style.display = m==='stempel' ? 'block':'none';
+  document.body.classList.toggle('apple', m==='apple');
+}
+
+modesEl.addEventListener('click',e=>{
+  const t=e.target.closest('span[data-mode]');
+  if(t) applyMode(t.dataset.mode);
+});
+
+function updateTimestamp(){
+  const d=new Date();
+  const p=n=>String(n).padStart(2,'0');
+  timestamp.textContent = p(d.getMonth()+1)+'/'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+setInterval(updateTimestamp,1000*20);
+updateTimestamp();
+
+async function startCamera(fm){
+  statusEl.style.display='flex';
+  statusEl.textContent='Menyalakan kamera…';
+  if(currentStream) currentStream.getTracks().forEach(t=>t.stop());
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:fm},audio:false});
+    currentStream=stream; video.srcObject=stream; facingMode=fm;
+    facingBadge.textContent = fm==='user' ? 'Depan' : 'Belakang';
+    statusEl.style.display='none';
+  }catch(err){
+    statusEl.textContent='Tidak bisa akses kamera. Pastikan izin kamera sudah diberikan, lalu muat ulang halaman.';
+  }
+}
+
+document.getElementById('flipBtn').addEventListener('click',()=>startCamera(facingMode==='user'?'environment':'user'));
+document.getElementById('flipBtn2').addEventListener('click',()=>startCamera(facingMode==='user'?'environment':'user'));
+
+let flashOn=false;
+document.getElementById('flashBtn').addEventListener('click',e=>{
+  flashOn=!flashOn; e.target.classList.toggle('on',flashOn); e.target.style.color=flashOn?'#ffd60a':'#fff';
+});
+let gridOn=false;
+document.getElementById('gridBtn').addEventListener('click',e=>{
+  gridOn=!gridOn; grid.classList.toggle('on',gridOn);
+});
+const ratios=['3:4','1:1','16:9','Full'];
+let ratioIdx=0;
+document.getElementById('ratioBtn').addEventListener('click',e=>{
+  ratioIdx=(ratioIdx+1)%ratios.length; e.target.textContent=ratios[ratioIdx];
+});
+document.getElementById('timerBtn').addEventListener('click',e=>{
+  const opts=[0,3,10]; timerSec=opts[(opts.indexOf(timerSec)+1)%opts.length];
+  e.target.textContent = timerSec? '⏱'+timerSec : '⏱';
+  e.target.classList.toggle('on',timerSec>0);
+});
+
+function flashScreen(){
+  if(!flashOn) return;
+  const f=document.createElement('div');
+  f.style.cssText='position:fixed;inset:0;background:#fff;z-index:9;opacity:.9';
+  document.body.appendChild(f);
+  setTimeout(()=>f.remove(),120);
+}
+
+function takePhoto(){
+  const w=video.videoWidth,h=video.videoHeight;
+  if(!w||!h) return;
+  canvas.width=w; canvas.height=h;
+  const ctx=canvas.getContext('2d');
+  ctx.filter=MODE_FILTERS[mode];
+  ctx.drawImage(video,0,0,w,h);
+  if(mode==='kemilau'){
+    const g=ctx.createRadialGradient(w/2,h*.35,0,w/2,h*.35,h*.6);
+    g.addColorStop(0,'rgba(255,255,255,.18)'); g.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.filter='none'; ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  }
+  if(mode==='film'){
+    ctx.filter='none'; ctx.font=Math.round(h*0.03)+'px monospace';
+    ctx.fillStyle='rgba(255,210,100,.85)'; ctx.fillText(String(shots),24,h-28);
+    shots++; frameCount.textContent=shots;
+  }
+  if(mode==='stempel'){
+    ctx.filter='none'; ctx.font='bold '+Math.round(h*0.025)+'px monospace';
+    ctx.fillStyle='#ffd60a'; ctx.textAlign='right';
+    ctx.fillText(timestamp.textContent, w-20, h-24);
+    ctx.textAlign='left';
+  }
+  flashScreen();
+  const url=canvas.toDataURL('image/png');
+  lastPhotoURL=url; photo.src=url;
+  thumb.innerHTML='<img src="'+url+'">';
+  result.classList.add('show');
+}
+
+document.getElementById('shotBtn').addEventListener('click',()=>{
+  if(timerSec>0){
+    let n=timerSec; statusEl.style.display='flex'; statusEl.style.background='transparent';
+    statusEl.style.fontSize='48px'; statusEl.style.color='#fff'; statusEl.textContent=n;
+    const iv=setInterval(()=>{
+      n--; if(n<=0){clearInterval(iv); statusEl.style.display='none'; statusEl.style.background='#000'; statusEl.style.fontSize='14px'; statusEl.style.color='var(--muted)'; takePhoto();}
+      else statusEl.textContent=n;
+    },1000);
+  } else takePhoto();
+});
+
+document.getElementById('retakeBtn').addEventListener('click',()=>result.classList.remove('show'));
+document.getElementById('downloadBtn').addEventListener('click',()=>{
+  if(!lastPhotoURL) return;
+  const a=document.createElement('a'); a.href=lastPhotoURL; a.download='kamera-pound-'+Date.now()+'.png';
+  document.body.appendChild(a); a.click(); a.remove();
+});
+
+applyMode('apple');
+startCamera('user');
+</script>
+</body>
+</html>
