@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kamera£</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="claude:search" content="Aplikasi kamera web bernama Kamera£. Kamera depan tampil tanpa efek cermin, persis seperti yang dilihat orang lain. Bisa ganti kamera depan/belakang, flash, grid, timer jepret, dan beberapa mode gaya foto: Kemilau (glow), Apple (gaya iPhone minimalis), Klasik, Film (dengan grain dan nomor frame), dan Stempel Waktu (timestamp di pojok foto). Ada tombol jepret, galeri foto terakhir, dan unduh foto.">
 <style>
 :root{--bg:#000;--bar:#111214;--text:#fff;--muted:#9a9ca3;--accent:#ffd60a;color-scheme:dark}
@@ -253,6 +260,12 @@ document.getElementById('downloadBtn').addEventListener('click',()=>{
 
 applyMode('apple');
 startCamera('user');
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
 </script>
 </body>
 </html>
