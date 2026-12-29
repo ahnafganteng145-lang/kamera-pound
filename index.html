@@ -170,8 +170,30 @@ async function startCamera(fm){
   statusEl.style.display='flex';
   statusEl.textContent='Menyalakan kamera…';
   if(currentStream) currentStream.getTracks().forEach(t=>t.stop());
+
+  async function tryGet(constraints){
+    return navigator.mediaDevices.getUserMedia(constraints);
+  }
+
   try{
-    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:fm},audio:false});
+    let stream;
+    try{
+      // coba dulu dengan preferensi (ideal), bukan paksaan (exact)
+      stream = await tryGet({video:{facingMode:{ideal:fm}},audio:false});
+    }catch(e1){
+      try{
+        // fallback: cari kamera lain lewat daftar device
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter(d=>d.kind==='videoinput');
+        let target = cams[0];
+        if(fm==='environment' && cams.length>1) target = cams[cams.length-1];
+        if(fm==='user' && cams.length>1) target = cams[0];
+        stream = await tryGet({video:{deviceId:{exact:target.deviceId}},audio:false});
+      }catch(e2){
+        // fallback terakhir: kamera apa saja yang tersedia
+        stream = await tryGet({video:true,audio:false});
+      }
+    }
     currentStream=stream; video.srcObject=stream; facingMode=fm;
     facingBadge.textContent = fm==='user' ? 'Depan' : 'Belakang';
     statusEl.style.display='none';
